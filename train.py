@@ -10,32 +10,7 @@ from torchvision import datasets, transforms
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from architecture import MODELS
-
-
-def build(name):
-    layers = []
-    channels, side = 1, 28
-    for kind, *args in MODELS[name]:
-        if kind == 'conv':
-            out, k = args
-            layers.append(nn.Conv2d(channels, out, k))
-            channels, side = out, side-k+1
-        elif kind == 'pool':
-            layers.append(nn.MaxPool2d(2))
-            side //= 2
-        elif kind == 'flat':
-            width = channels*side*side
-            assert width == (784 if name == 'FCN' else 128)
-            layers.append(nn.Flatten())
-        elif kind == 'linear':
-            layers.append(nn.Linear(width, args[0]))
-            width = args[0]
-        elif kind == 'relu':
-            layers.append(nn.ReLU())
-        else:
-            raise ValueError(kind)
-    return nn.Sequential(*layers)
+from architecture import fcn, cnn
 
 
 def main():
@@ -60,11 +35,11 @@ def main():
     axes[1].imshow(sample.squeeze(), cmap='gray')
     axes[1].axis('off')
     captions = ['True label: 8']
-    for name in MODELS:
+    for name, build in [('FCN', fcn), ('CNN', cnn)]:
         torch.manual_seed(42)
         batches = DataLoader(train, batch_size=64, shuffle=True,
                              generator=torch.Generator().manual_seed(42))
-        model = build(name).to(args.device)
+        model = build().to(args.device)
         opt = torch.optim.SGD(model.parameters(), lr=0.01)
         criterion = nn.CrossEntropyLoss()
         steps, losses = [], []
